@@ -38,6 +38,14 @@ It does not handle HTTP requests, send responses, or decide how API errors are p
 
 **Why:** The model should define what valid product data looks like, independently of how the application receives that data.
 
+### Inventory Movement Model — Phase 4 Foundation
+
+`models/InventoryMovement.js` defines and exports the `InventoryMovement` model. Its schema requires a product reference, movement type, signed quantity, stock-before and stock-after values, and a reason. It validates the allowed movement types, quantity sign and integer rules, non-negative integer stock values, and:
+
+`stockAfter = stockBefore + quantity`
+
+Reasons are trimmed and required. Mongoose timestamps are enabled. Model validation and transaction behavior are covered by tests, but the model is not yet used by a production inventory operation or API route.
+
 ### Routes
 
 `routes/productRoutes.js` defines the product API endpoints and connects each route to its corresponding controller function.
@@ -224,6 +232,12 @@ The integration suite currently contains 22 passing tests covering:
 
 **Why:** Integration testing verifies that the different backend components work together and that API behavior remains consistent when changes are introduced.
 
+### Phase 4 Foundation Coverage
+
+`backend/tests/inventory.test.js` verifies transaction commit and rollback behavior for product stock updates, including visibility of an uncommitted update inside its session. `backend/tests/inventoryMovement.test.js` verifies movement field requirements, type and quantity rules, stock arithmetic, stock value constraints, reason trimming, and model registration.
+
+**Last full result:** 44 tests passed, 0 failed. ESLint passed. These tests verify the Phase 4.0 transaction foundation and Phase 4.1 model; they do not represent a production inventory API.
+
 ## 5. Decisions and Trade-offs
 
 ### Separate `app.js` and `server.js`
@@ -265,12 +279,12 @@ The following capabilities are part of the planned MVP but have not yet been imp
 | Feature                  | Status          |
 | ------------------------ | --------------- |
 | Product management API   | Implemented     |
-| Inventory management     | Not implemented |
+| Inventory movement model and transaction verification | Implemented foundation; inventory operations not implemented |
 | Sales and checkout       | Not implemented |
 | User authentication      | Not implemented |
 | Role-based authorization | Not implemented |
 | Dashboard and reporting  | Not implemented |
 
-These are intentional development gaps, not existing backend capabilities.
+These are intentional development gaps, not existing backend capabilities. The next planned milestone is Phase 4.2 (restock): an atomic stock update and movement creation in one transaction, exposed through an inventory API.
 
-The current backend primarily establishes the foundation for product management. Future features should follow the existing architectural separation and preserve the documented data and business rules.
+The current backend implements product management and the foundational inventory movement model and transaction checks. Future features should follow the existing architectural separation and preserve the documented data and business rules.

@@ -189,14 +189,23 @@ backend/
 │   ├── Product.js
 │   └── InventoryMovement.js
 ├── routes/
+│   └── productRoutes.js
 ├── controllers/
-├── services/
+│   └── productController.js
 ├── middleware/
+│   ├── errorHandler.js
+│   └── notFound.js
 ├── tests/
+│   ├── inventory.test.js
+│   ├── inventoryMovement.test.js
+│   ├── product.test.js
+│   └── test_helper.js
 ├── requests/
 ├── app.js
 └── server.js
 ```
+
+There is not yet an inventory service, route, or controller. Add the inventory service as part of Phase 4.2 when implementing the first production stock operation.
 
 The project separates:
 
@@ -297,65 +306,31 @@ Goal: Every stock change must be recorded, explainable, and safe under simultane
 
 4.0 → 4.1 → 4.2 → 4.3 → 4.5 → 4.6 → 4.4 → 4.7 → 4.8.
 
-### 4.0 — Transaction verification
+### 4.0 — Transaction verification — Complete
 
-I added `LOW_STOCK_DEFAULT = 10` to `config/env.js`.
-
-In `backend/tests/inventory.test.js`, I implemented two tests:
+`backend/tests/inventory.test.js` contains two verified transaction tests:
 
 1. `an aborted transaction rolls back its writes`
 2. `a committed transaction keeps its writes`
 
-Both use Mongoose sessions and transactions and update Product stock by +5.
+The rollback test confirms the transaction sees its own uncommitted stock update, simulates and asserts a movement failure, aborts, and verifies the original stock remains unchanged outside the session. Unexpected errors are rethrown, and sessions are ended. The commit test commits the update, rethrows unexpected errors after aborting, closes the session, and verifies the persisted stock increase.
 
-**Remaining work:**
+This verifies MongoDB transaction behavior only; it is not a production stock movement operation.
 
-Rollback test:
+### 4.1 — InventoryMovement model — Complete
 
-- Read the initial stock.
-- Start a session and transaction.
-- Update stock using the session.
-- Verify the updated stock from inside the transaction.
-- Simulate a movement creation failure.
-- Capture and assert the expected error.
-- Abort the transaction.
-- End the session.
-- Verify the original stock remains unchanged outside the transaction.
-- Ensure unexpected errors aren't swallowed.
+`backend/models/InventoryMovement.js` and `backend/tests/inventoryMovement.test.js` implement and verify the movement schema:
 
-Commit test:
+- Required product, type, quantity, stock-before, stock-after, and reason fields.
+- Movement types restricted to `restock`, `damage`, and `adjustment`.
+- Quantity is a nonzero integer; restock is positive, damage is negative, and adjustment can be positive or negative.
+- Stock values are non-negative integers.
+- `stockAfter = stockBefore + quantity`.
+- Reasons are trimmed and cannot be missing or whitespace-only.
+- Mongoose timestamps are enabled.
+- The model is registered as `InventoryMovement`.
 
-- Keep the stock update and commit.
-- Abort and rethrow unexpected errors.
-- Always end the session.
-- Verify the committed stock increase persists.
-
-We are currently revisiting this milestone. Do not assume it is complete until the acceptance criteria pass.
-
-### 4.1 — InventoryMovement model
-
-I created `backend/models/InventoryMovement.js` with:
-
-- `product`
-- `type`
-- `quantity`
-- `stockBefore`
-- `stockAfter`
-- `reason`
-
-I also created `backend/tests/inventoryMovement.test.js`.
-
-Initial test assertions need correction.
-
-**Remaining work:**
-
-- Require all necessary fields.
-- Restrict movement types to `restock`, `damage`, and `adjustment`.
-- Enforce nonzero integer quantity.
-- Enforce valid stock values.
-- Enforce `stockAfter = stockBefore + quantity`.
-- Enforce movement sign rules.
-- Test valid and invalid documents.
+The full backend suite last passed with 44 tests, and ESLint passed. This milestone provides model integrity and transaction verification; no inventory operation is wired into the API yet.
 
 ### 4.2 — Restock
 
@@ -432,10 +407,4 @@ Initial test assertions need correction.
 
 ## 8. Immediate next task
 
-Resume with **Phase 4.0 transaction verification**.
-
-Inspect my current `backend/tests/inventory.test.js` and review the implementation before suggesting changes.
-
-Do not restart the project, rewrite completed code, or jump to Phase 4.2.
-
-The next goal is to finish transaction verification and then complete the remaining Phase 4.1 model validation rules.
+Begin **Phase 4.2 — Restock**. First establish expected request behavior and validation, then implement the stock update and movement creation atomically in one transaction, with the business workflow in an inventory service. Block archived products from restock. Add tests for success, invalid input, missing products, archived products, rollback, and unchanged database state on rejection. Do not jump ahead to damage or later milestones.

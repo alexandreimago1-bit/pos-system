@@ -13,8 +13,9 @@ The repository currently contains a Node.js/Express backend using MongoDB and Mo
 | Backend foundation | Done | Express app and server startup are separate; MongoDB connection is established before listening. Environment configuration is centralized. |
 | Product management | Done | Product list, lookup, create, update, and soft archive endpoints are implemented. Product schema validates integer centavo prices and non-negative integer stock; barcode is unique. |
 | Product API behavior | Done | Shared not-found and error middleware handle unknown routes and common Mongoose errors. Product tests are present. |
-| Inventory movement data | Started | `InventoryMovement` schema captures product, movement type, quantity, before/after stock, and reason. It is not yet connected to application code. |
-| Inventory transaction behavior | In progress | Tests in `backend/tests/inventory.test.js` explore MongoDB transaction commit and rollback using product updates directly. There is no production stock movement operation yet. |
+| Inventory transaction verification (Phase 4.0) | Done | Tests verify transactional visibility, rollback, and commit using product stock updates. These are transaction checks, not a production inventory workflow. |
+| Inventory movement model (Phase 4.1) | Done | `InventoryMovement` validates required fields, movement types, quantity signs and integer rules, non-negative integer stock values, stock arithmetic, and trimmed reasons. Timestamps are enabled. |
+| Inventory operations (Phase 4.2 onward) | Not started | No inventory routes, controllers, or services are mounted. Stock movement operations are not yet available through the API. |
 | Low-stock configuration | Started | `LOW_STOCK_DEFAULT` has a default of 10 and is validated as a non-negative integer. No endpoint or report consumes it yet. |
 | Sales and checkout | Not started | No sales model, route, or checkout flow is present. |
 | Authentication and roles | Not started | No authentication or authorization implementation is present. |
@@ -33,8 +34,8 @@ The repository currently contains a Node.js/Express backend using MongoDB and Mo
 
 ## Next implementation milestone
 
-Build the inventory operation described in `ARCHITECTURE.md`: validate a stock movement, update the product stock, and persist the movement record in the same MongoDB transaction so either both writes succeed or neither does. Then expose it through an inventory route/controller and cover the HTTP behavior with tests.
+**Phase 4.2 — Restock.** Validate the request, block archived products, and update product stock together with its movement record in one transaction. Keep the business workflow in an inventory service, expose it through an inventory route/controller, and test successful behavior and rollback through the operation.
 
 ## Verification notes
 
-The backend test command is `npm test` from `backend/`; it uses the configured test database and runs test files serially. Tests were not run while preparing this progress snapshot. The inventory movement model test currently has contradictory validation assertions that should be corrected before relying on that test as a verification result.
+Run `npm test` from `backend/`; it selects the configured test database, verifies the database name is `pos_test`, and runs test files serially. The last full run passed **44 tests with 0 failures**. `npm run lint` also passed. The movement-model tests cover validation; no production inventory operation is implemented yet.
