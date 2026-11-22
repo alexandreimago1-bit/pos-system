@@ -38,4 +38,4 @@ The repository currently contains a Node.js/Express backend using MongoDB and Mo
 
 ## Verification notes
 
-Run `npm test` from `backend/`; it selects the configured test database, verifies the database name is `pos_test`, and runs test files serially. The last full run passed **44 tests with 0 failures**. `npm run lint` also passed. The movement-model tests cover validation; no production inventory operation is implemented yet.
+Run `npm test` from `backend/`; it selects the configured test database, verifies the database name is `pos_test`, and runs test files serially. The last full run passed **46 tests with 0 failures**. `npm run lint` also passed. The movement-model tests cover validation; no production inventory operation is implemented yet.

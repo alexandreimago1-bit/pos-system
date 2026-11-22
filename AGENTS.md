@@ -330,7 +330,7 @@ This verifies MongoDB transaction behavior only; it is not a production stock mo
 - Mongoose timestamps are enabled.
 - The model is registered as `InventoryMovement`.
 
-The full backend suite last passed with 44 tests, and ESLint passed. This milestone provides model integrity and transaction verification; no inventory operation is wired into the API yet.
+The full backend suite last passed with 46 tests, and ESLint passed. This milestone provides model integrity and transaction verification; no inventory operation is wired into the API yet.
 
 ### 4.2 — Restock
 

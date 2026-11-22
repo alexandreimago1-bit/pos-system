@@ -234,9 +234,9 @@ The integration suite currently contains 22 passing tests covering:
 
 ### Phase 4 Foundation Coverage
 
-`backend/tests/inventory.test.js` verifies transaction commit and rollback behavior for product stock updates, including visibility of an uncommitted update inside its session. `backend/tests/inventoryMovement.test.js` verifies movement field requirements, type and quantity rules, stock arithmetic, stock value constraints, reason trimming, and model registration.
+`backend/tests/inventory.test.js` verifies transaction commit and rollback behavior for product stock updates, including visibility of an uncommitted update inside its session. `backend/tests/inventoryMovement.test.js` verifies movement field requirements, type and quantity rules (including rejection of decimal quantities and positive damage), stock arithmetic, stock value constraints, reason trimming, and model registration.
 
-**Last full result:** 44 tests passed, 0 failed. ESLint passed. These tests verify the Phase 4.0 transaction foundation and Phase 4.1 model; they do not represent a production inventory API.
+**Last full result:** 46 tests passed, 0 failed. ESLint passed. These tests verify the Phase 4.0 transaction foundation and Phase 4.1 model; they do not represent a production inventory API.
 
 ## 5. Decisions and Trade-offs
 

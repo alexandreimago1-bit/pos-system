@@ -115,6 +115,21 @@ describe('movement quantity validation', () => {
     });
   });
 
+  test('rejecting a decimal movement quantity', async () => {
+    const movement = new InventoryMovement({
+      product: new mongoose.Types.ObjectId(),
+      type: 'restock',
+      quantity: 1.5,
+      stockBefore: 10,
+      stockAfter: 12,
+      reason: 'Supply Update',
+    });
+    await assert.rejects(movement.validate(), (error) => {
+      assert.ok(error.errors.quantity);
+      return true;
+    });
+  });
+
   test('a damage must be negative', async () => {
     const movement = new InventoryMovement({
       product: new mongoose.Types.ObjectId(),
@@ -125,6 +140,22 @@ describe('movement quantity validation', () => {
       reason: 'sale',
     });
     await assert.doesNotReject(movement.validate());
+  });
+
+  test('rejecting a damage with a positive quantity', async () => {
+    const movement = new InventoryMovement({
+      product: new mongoose.Types.ObjectId(),
+      type: 'damage',
+      quantity: 3,
+      stockBefore: 10,
+      stockAfter: 13,
+      reason: 'Damaged goods incorrectly added to stock',
+    });
+
+    await assert.rejects(movement.validate(), (error) => {
+      assert.ok(error.errors.quantity);
+      return true;
+    });
   });
 
   test('a positive adjustment is valid', async () => {
@@ -152,6 +183,7 @@ describe('movement quantity validation', () => {
 
     await assert.doesNotReject(movement.validate());
   });
+
 });
 
 describe('stock arithmetic validation', () => {
