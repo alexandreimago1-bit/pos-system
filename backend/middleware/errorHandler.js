@@ -7,6 +7,8 @@ const errorHandler = (error, req, res, next) => {
     return res.status(400).json({ error: error.message });
   }else if (error.code === 11000) {
     return res.status(409).json({ error: 'duplicate barcode' });
+  }else if (error.statusCode) {
+    return res.status(error.statusCode).json({ error: error.message });
   }
 
   res.status(500).json({ error: 'internal server error' });
