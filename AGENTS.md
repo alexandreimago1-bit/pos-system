@@ -53,10 +53,10 @@ Avoid unnecessary abstractions and premature architecture.
 
 ## Inventory Business Rules
 
-- Archived products cannot be restocked.
-- Archived products can receive damage and physical adjustments.
+- Archived products cannot be restocked or damaged.
+- Archived products can receive physical adjustments.
 - Restock uses a positive `quantity`.
-- Damage uses a negative `quantity`.
+- Damage requests use a positive `quantity`; the recorded movement uses a negative quantity.
 - Adjustment uses `countedStock` as input and stores the calculated signed `quantity`.
 - Movement records must satisfy:
 
@@ -287,7 +287,7 @@ Goal: Every stock change must be recorded, explainable, and safe under simultane
 
 ### Locked business decisions
 
-- Archived products: block restock, allow damage and adjustment.
+- Archived products: block restock and damage, allow adjustment.
 - Opening stock: document opening balance; automatic opening movement is optional.
 - Low-stock default: 10.
 - Restock and damage use `quantity`.
@@ -347,7 +347,7 @@ The full backend suite last passed with 46 tests, and ESLint passed. This milest
 - Implement damage endpoint.
 - Reduce stock and record negative quantity.
 - Reject insufficient stock with 409.
-- Allow damage to archived products.
+- Block damage to archived products.
 - Implement atomic stock check-and-subtract.
 - Test concurrent damage requests.
 

@@ -64,18 +64,23 @@ const damageProduct = async (input) => {
         const error = new Error('Product not found');
         error.statusCode = 404;
         throw error;
+      } else if (!product.isActive) {
+        const error = new Error('Archived products cannot be damaged');
+        error.statusCode = 409;
+        throw error;
       }
       const stockBefore = product.stock;
-      if (stockBefore < -quantity) {
+      if (stockBefore < quantity) {
         const error = new Error('Insufficient stock for damage');
         error.statusCode = 409;
         throw error;
       }
 
-      const stockAfter = stockBefore + quantity;
+      const movementQuantity = -quantity;
+      const stockAfter = stockBefore + movementQuantity;
       const updateResult = await Product.updateOne(
-        { _id: productId, stock: { $gte: -quantity } },
-        { $inc: { stock: quantity } },
+        { _id: productId, isActive: true, stock: { $gte: quantity } },
+        { $inc: { stock: movementQuantity } },
         { session },
       );
 
@@ -88,7 +93,7 @@ const damageProduct = async (input) => {
       savedMovement = await InventoryMovement({
         product: productId,
         type: 'damage',
-        quantity: quantity,
+        quantity: movementQuantity,
         stockBefore: stockBefore,
         stockAfter: stockAfter,
         reason: reason,

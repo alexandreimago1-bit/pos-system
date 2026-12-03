@@ -20,8 +20,8 @@ const restockController = async (req, res ) => {
 
 const damageController = async (req, res) => {
   const { quantity, reason } = req.body ?? {};
-  if (!Number.isInteger(quantity) || quantity >= 0 ) {
-    return res.status(400).json({ error: 'quantity must be negative' });
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    return res.status(400).json({ error: 'quantity must be positive' });
   }
   if (typeof reason !== 'string' || reason.trim() === '') {
     return res.status(400).json({ error: 'reason is required' });
