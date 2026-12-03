@@ -49,6 +49,56 @@ const restockProduct = async (input) => {
     await session.endSession();
   }};
 
+const damageProduct = async (input) => {
+  const productId = input.productId;
+  const quantity = input.quantity;
+  const reason = input.reason;
   
+  const session = await mongoose.startSession();
+  let savedMovement;
+  try {
+    await session.withTransaction(async () => {
+      const product = await Product.findById(productId).session(session);
 
-module.exports = { restockProduct };
+      if (!product) {
+        const error = new Error('Product not found');
+        error.statusCode = 404;
+        throw error;
+      }
+      const stockBefore = product.stock;
+      if (stockBefore < -quantity) {
+        const error = new Error('Insufficient stock for damage');
+        error.statusCode = 409;
+        throw error;
+      }
+
+      const stockAfter = stockBefore + quantity;
+      const updateResult = await Product.updateOne(
+        { _id: productId, stock: { $gte: -quantity } },
+        { $inc: { stock: quantity } },
+        { session },
+      );
+
+      if (updateResult.modifiedCount !== 1) {
+        const error = new Error('Product stock was not updated');
+        error.statusCode = 409;
+        throw error;
+      }
+
+      savedMovement = await InventoryMovement({
+        product: productId,
+        type: 'damage',
+        quantity: quantity,
+        stockBefore: stockBefore,
+        stockAfter: stockAfter,
+        reason: reason,
+      }).save({ session });
+
+    });
+    return savedMovement;
+  } finally {
+    await session.endSession();
+  }
+};
+
+module.exports = { restockProduct, damageProduct };
