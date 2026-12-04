@@ -106,4 +106,10 @@ const damageProduct = async (input) => {
   }
 };
 
-module.exports = { restockProduct, damageProduct };
+const getMovements = async (productId) => {
+  const filter = productId ? { product: productId } : {};
+  const movements = (await InventoryMovement.find(filter)).sort({ createdAt: -1 });
+  return movements;
+};
+
+module.exports = { restockProduct, damageProduct, getMovements };

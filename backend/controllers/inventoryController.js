@@ -1,3 +1,4 @@
+const { default: mongoose } = require('mongoose');
 const inventoryService = require('../services/inventoryService');
 
 const restockController = async (req, res ) => {
@@ -33,4 +34,16 @@ const damageController = async (req, res) => {
   });
   return res.status(201).json(movement);
 };
-module.exports = { restockController, damageController };
+
+const getMovementsController = async (req, res) => {
+  const productId = req.query.productId;
+  
+  if (productId && !mongoose.isValidObjectId(productId)) {
+    return res.status(400).json( { error: 'Invalid productId' } );
+  }
+
+  const movements = await inventoryService.getMovements(productId);
+  return res.status(200).json(movements);
+};
+
+module.exports = { restockController, damageController, getMovementsController };

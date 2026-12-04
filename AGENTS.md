@@ -1,172 +1,223 @@
-# AGENTS.md — Project Instructions
+# AGENTS.md — Retail POS & Inventory Management System
 
-## Project Goal
+## 1. Project Identity
 
-Build a reliable Retail POS & Inventory Management System for small retail businesses.
+**Project:** Retail POS & Inventory Management System  
+**Project type:** Full-stack business application  
+**Target market:** Small and growing retail businesses  
+**Initial use case:** Independent grocery store  
+**Technology:** MERN stack  
+**Current stage:** MVP development
 
-The backend must prioritize:
+### Product vision
 
-- Data integrity
-- Accurate inventory records
-- Traceable stock changes
-- Safe concurrent operations
-- Maintainable architecture
-- Automated testing
+Build a reliable POS and inventory management system that connects product management, checkout, inventory operations, and basic business reporting.
 
-Do not prioritize adding features over correctness and understanding.
+The initial release serves **one company and one physical store**. The long-term vision is a commercial, multi-company SaaS product.
 
-## Before Making Changes
+This is a business application, not simply a CRUD portfolio project. Every feature must address an identified operational need.
 
-1. Read this file.
-2. Inspect `README.md` to understand the actual implementation status.
-3. Inspect `ARCHITECTURE.md` to understand the intended architecture and design decisions.
-4. Inspect relevant source files and tests before modifying them.
-5. Do not assume documentation is more current than the actual code.
+### Primary business problem
 
-## Architecture Conventions
+Small retail businesses need reliable information about their sales and inventory. When transactions, stock changes, and reporting are disconnected or inconsistently maintained, owners may struggle to reconcile inventory, understand product performance, and make informed decisions.
 
-- Use CommonJS.
-- Keep environment-variable access centralized in `config/env.js`.
-- Keep database connection logic in `config/db.js`.
-- Keep Express application setup in `app.js`.
-- Keep server startup in `server.js`.
-- Routes define endpoints and connect them to controllers.
-- Controllers handle HTTP requests and responses.
-- Services own reusable business operations and workflows.
-- Models define data structures and enforce schema-level integrity.
-- Middleware handles shared request and error behavior.
-- Tests should verify observable behavior.
+The system must prioritize:
 
-Avoid unnecessary abstractions and premature architecture.
+- Accurate inventory records.
+- Connected sales and inventory operations.
+- Traceable stock changes.
+- Reliable transaction records.
+- Understandable business reporting.
+- Maintainable and testable software.
 
-## Implementation Principles
+Treat the initial problem statements as hypotheses, not proven claims about every small retailer.
 
-- Keep product information updates separate from inventory operations.
-- Never modify stock through the product update endpoint.
-- Do not physically delete products; use archive behavior.
-- Inventory movements must be traceable and immutable through the API.
-- Stock updates and their corresponding movement records must be atomic.
-- Use transactions when multiple database writes must succeed or fail together.
-- Do not assume transactions alone solve concurrency.
-- Use atomic conditional database updates for stock-sensitive operations.
-- Preserve existing API behavior unless a deliberate change is required.
+---
 
-## Inventory Business Rules
+## 2. MVP Scope and Boundaries
 
-- Archived products cannot be restocked or damaged.
-- Archived products can receive physical adjustments.
-- Restock uses a positive `quantity`.
-- Damage requests use a positive `quantity`; the recorded movement uses a negative quantity.
-- Adjustment uses `countedStock` as input and stores the calculated signed `quantity`.
-- Movement records must satisfy:
+The MVP must establish a usable workflow connecting:
+
+1. Product management.
+2. Inventory management.
+3. Sales and checkout.
+4. Transaction history.
+5. Basic business reporting.
+6. Authentication and role-based access.
+
+### Initial business constraints
+
+- One company.
+- One physical store.
+- Philippine peso (PHP).
+- Cash payments only.
+- Owner and cashier user roles.
+- No payment gateway.
+- No multi-branch management.
+- No subscription billing.
+- No supplier purchasing system.
+- No loyalty program.
+- No mobile application.
+
+These are MVP boundaries, not permanent product limitations.
+
+### Future product direction
+
+Do not implement these capabilities prematurely:
+
+- Multi-tenant SaaS infrastructure.
+- Multiple branches.
+- Subscription and billing systems.
+- Advanced employee permissions.
+- Supplier purchasing and purchase orders.
+- Multiple payment methods.
+- Advanced analytics and integrations.
+
+Place unapproved ideas in a future-features backlog.
+
+**Scope rule:** Do not introduce a feature simply because it is technically interesting. Establish the business requirement first.
+
+---
+
+## 3. Business Workflows and Rules
+
+These decisions are authoritative unless deliberately reviewed and changed.
+
+### 3.1 Users and responsibilities
+
+**Owner / Administrator**
+
+- Manage products.
+- Manage inventory.
+- Monitor sales.
+- Review transaction history.
+- Access business reports.
+- Manage employee accounts.
+
+**Cashier**
+
+- Search or scan products.
+- Add products to a transaction.
+- Adjust quantities.
+- Review totals.
+- Receive cash.
+- Complete transactions.
+
+**Inventory staff**
+
+- Monitor stock.
+- Record incoming inventory.
+- Record stock adjustments.
+- Identify low-stock products.
+
+The initial implementation uses relatively simple owner and cashier permissions. More granular roles are outside the initial scope.
+
+### 3.2 Product management
+
+- Products have names, barcodes, selling prices, stock quantities, and activity status.
+- Barcodes must be unique.
+- Product information updates must remain separate from inventory operations.
+- Product updates must never modify stock.
+- Product deletion is implemented as archiving (`isActive: false`), not physical deletion.
+- Archived products must not be treated as available for ordinary sales.
+- Product costs must eventually be stored to support COGS and gross-profit reporting.
+
+### 3.3 Inventory management
+
+The `Product.stock` field represents the current stock balance. Every operational stock change must be explainable through inventory movement records.
+
+**Restock**
+
+- API accepts a positive integer `quantity`.
+- Increases product stock.
+- Creates a positive `restock` movement.
+- Archived products cannot be restocked.
+
+**Damage**
+
+- API accepts a positive integer `quantity`.
+- The service subtracts the quantity from stock.
+- The recorded `damage` movement has a negative quantity.
+- Insufficient stock must be rejected.
+- Archived products cannot be damaged.
+
+**Physical adjustment**
+
+- Accepts `countedStock`, representing the actual physical stock count.
+- Calculate the movement quantity as:
+
+  `quantity = countedStock - currentStock`
+
+- Set the product's stock to the physical count.
+- Store the calculated signed difference, not `countedStock`, in the movement.
+- Positive and negative differences are valid.
+- Zero difference returns HTTP 200 without changing stock or creating a movement.
+- Archived products may receive physical adjustments because inventory reconciliation must remain possible.
+
+**Shared inventory rules**
+
+- Stock must never become negative.
+- Stock quantities must be non-negative integers.
+- Movement quantities must be nonzero integers.
+- Movement arithmetic must satisfy:
 
   `stockAfter = stockBefore + quantity`
 
-- Movement quantity must be a nonzero integer.
-- Low-stock default threshold is 10.
-- Zero-difference adjustment must not create a movement.
+- Movement records are immutable through the API.
+- Stock changes and their corresponding movement records must succeed or fail together.
+- Transactions provide atomicity; conditional database updates are also required to protect stock-sensitive operations from concurrency problems.
+- Default low-stock threshold: 10.
+- Low-stock monitoring excludes archived products.
 - Movement history is returned newest first.
 
-## Error Handling
+**Opening stock**
 
-- HTTP 400: invalid input.
-- HTTP 404: missing resource.
-- HTTP 409: state conflict.
-- HTTP 500: unexpected server error.
+- The initial product stock may be recorded without an automatic opening movement during the initial implementation.
+- Automatic opening movements are a separately planned optional milestone.
+- Do not silently change this policy.
 
-Express 5 automatically forwards rejected promises from async route handlers. Avoid redundant error-forwarding boilerplate.
+### 3.4 Sales and checkout
 
-## Testing Requirements
+A completed sale must:
 
-- Use `node:test` and Supertest.
-- Use the dedicated test database.
-- Verify the active database is `pos_test` before running database tests.
-- Never run destructive tests against the development database.
-- Reset relevant collections between integration tests.
-- Test successful behavior, invalid input, missing resources, and state conflicts.
-- Verify rejected operations leave database state unchanged.
-- Test transaction rollback and commit behavior.
-- Test concurrent stock operations.
-- Run the full test suite and lint before declaring a milestone complete.
+1. Validate requested products.
+2. Confirm products are available and active.
+3. Validate quantities and available stock.
+4. Calculate authoritative totals on the backend.
+5. Validate cash received.
+6. Calculate change.
+7. Save the completed sale.
+8. Deduct inventory.
+9. Ensure the sale and inventory changes succeed or fail consistently.
 
-A passing test must prove the intended behavior. Avoid tests that pass by swallowing unexpected errors or asserting only implementation details.
+Sales must preserve historical information, including:
 
-## Development Workflow
+- Product name and barcode.
+- Quantity.
+- Selling price at the time of sale.
+- Product cost at the time of sale.
+- Subtotal and total.
+- Transaction date and identifier.
+- Cash received and change.
+- Cashier information.
 
-Follow:
+Historical sales must not depend on the current Product document to reconstruct what was sold or its historical price and cost.
 
-**Build → Test → Understand → Refactor → Trace**
+### 3.5 Financial rules
 
-For each milestone:
+- Store monetary values as integer centavos.
+- Calculate authoritative transaction totals on the backend.
+- Revenue is the selling value of completed sales.
+- COGS is the cost of products sold.
+- Gross profit = Revenue − COGS.
+- Revenue must never be presented as gross profit.
+- Historical selling prices and costs must be preserved.
 
-1. Establish the business requirement.
-2. Define expected behavior.
-3. Identify relevant models, routes, controllers, services, and middleware.
-4. Implement one focused behavior at a time.
-5. Test success and failure cases.
-6. Understand the request lifecycle and database effects.
-7. Refactor only after behavior is verified.
-8. Document meaningful decisions and limitations.
+---
 
-## Documentation Rules
+## 4. Architecture and Coding Standards
 
-- `README.md` describes the current implementation and progress.
-- `ARCHITECTURE.md` describes the intended architecture, decisions, and system behavior.
-- `AGENTS.md` contains persistent instructions for coding agents.
-
-Keep these documents consistent without claiming planned functionality is implemented.
-
-Update documentation when a milestone is verified, not merely when code is drafted.
-
-## Scope Control
-
-Do not introduce unrelated features, libraries, infrastructure, or architectural complexity without a clear requirement.
-
-Do not prematurely implement sales, checkout, authentication, roles, dashboards, or frontend features while the current inventory milestone is unfinished.
-
-Follow the established Phase 4 checklist and build order.
-
-## Collaboration Expectations
-
-When assisting the project owner:
-
-- Explain unfamiliar concepts and APIs before asking for implementation.
-- Prefer guided implementation over unsolicited full-code replacements.
-- Review existing code before proposing changes.
-- Distinguish actual defects from optional style improvements.
-- Explain the business and technical reasons behind recommendations.
-- Preserve the project's existing conventions.
-- Do not mark tasks complete without verification.
-
-<!-- PROJECT OVERVIEW THIS IS THE GOAL -->
-
-# POS System — Continuation Handoff
-
-We're continuing my MERN Retail POS & Inventory Management System.
-
-## 1. My learning preferences
-
-- Teach me collaboratively. Don't provide complete implementations unless I ask.
-- Let me implement the code myself.
-- When introducing unfamiliar concepts or APIs, show a viable example and explain it before asking me to implement.
-- For familiar concepts, let me work through the implementation.
-- Follow: **Build → Test → Understand → Refactor → Trace**.
-- Explain each milestone through:
-  1. What we're building.
-  2. The business rules.
-  3. The technical design.
-  4. Implementation.
-  5. Testing and verification.
-  6. Understanding and tracing.
-- Review my actual code. Distinguish bugs, necessary improvements, and stylistic preferences.
-- Don't restart completed work or introduce unnecessary complexity.
-- I prefer understanding why something works instead of memorizing syntax.
-
-## 2. Project overview
-
-A Retail POS & Inventory Management System designed for small retail businesses.
-
-**Stack:**
+### Current technology
 
 - Node.js
 - Express 5
@@ -175,236 +226,393 @@ A Retail POS & Inventory Management System designed for small retail businesses.
 - CommonJS
 - Node.js built-in test runner
 - Supertest
+- ESLint
 
-The repository currently contains the backend. There is no frontend implementation yet.
+React + Vite and Axios are planned for the frontend.
 
-## 3. Current project architecture
+### Module responsibilities
 
-```text
-backend/
-├── config/
-│   ├── db.js
-│   └── env.js
-├── models/
-│   ├── Product.js
-│   └── InventoryMovement.js
-├── routes/
-│   └── productRoutes.js
-├── controllers/
-│   └── productController.js
-├── middleware/
-│   ├── errorHandler.js
-│   └── notFound.js
-├── tests/
-│   ├── inventory.test.js
-│   ├── inventoryMovement.test.js
-│   ├── product.test.js
-│   └── test_helper.js
-├── requests/
-├── app.js
-└── server.js
-```
+| Module      | Responsibility                                                    |
+| ----------- | ----------------------------------------------------------------- |
+| Routes      | Map HTTP methods and URLs to controllers                          |
+| Controllers | Handle request data, validation, HTTP status codes, and responses |
+| Services    | Implement reusable business workflows and multi-step operations   |
+| Models      | Define data structures, validation, and persistence               |
+| Middleware  | Handle shared request processing and errors                       |
+| Config      | Centralize environment and database configuration                 |
 
-There is not yet an inventory service, route, or controller. Add the inventory service as part of Phase 4.2 when implementing the first production stock operation.
+Not every CRUD operation requires a service. Introduce one when it provides a meaningful separation of business logic.
 
-The project separates:
+### Architecture conventions
 
-- Configuration
-- Database connection
-- Models
-- Routes
-- Controllers
-- Services
-- Middleware
-- Application setup
-- Server startup
-- Tests
+- Use CommonJS.
+- Read environment variables only through `config/env.js`.
+- Keep database connection logic in `config/db.js`.
+- Configure the Express application in `app.js`.
+- Start the server in `server.js`.
+- Keep services independent of HTTP request and response objects.
+- Keep routes and controllers free of unnecessary business logic.
+- Avoid unnecessary abstractions and premature architecture.
+- Prefer readable code over clever code.
+- Preserve existing conventions unless there is a justified reason to change them.
 
-`app.js` configures and exports the Express application. `server.js` connects to MongoDB before starting the server.
+### Express 5 error handling
 
-`config/env.js` is the only file that reads environment variables.
+Express 5 automatically forwards rejected promises from async route handlers to error-handling middleware.
 
-## 4. Documentation responsibilities
+- Avoid redundant `try/catch` and `next(error)` boilerplate in async controllers.
+- Use explicit error handling when a transaction must be aborted or an error transformed.
+- Keep error responses consistent.
+- Do not expose sensitive internal errors to clients.
 
-There are three important project documents:
+### HTTP status conventions
 
-### README.md
+| Status | Meaning                                                     |
+| ------ | ----------------------------------------------------------- |
+| 200    | Successful retrieval or operation without resource creation |
+| 201    | Resource or movement successfully created                   |
+| 204    | Successful operation with no response body                  |
+| 400    | Invalid input or malformed resource ID                      |
+| 404    | Resource not found                                          |
+| 409    | Business-rule or state conflict                             |
+| 500    | Unexpected server error                                     |
 
-A progress checker describing what is actually implemented in the repository today.
+Follow the established API contract when implementing individual endpoints.
 
-It must not describe planned features as completed.
+---
 
-### ARCHITECTURE.md
+## 5. Testing and Data Integrity
 
-Documents the intended architecture, design decisions, request lifecycles, testing strategy, and trade-offs.
+Use `node:test` and Supertest for backend testing.
 
-Update it as the architecture evolves. Keep it accurate and distinguish implemented behavior from planned design.
+### Database safety
 
-### AGENTS.md
+- Use the dedicated `pos_test` database for integration tests.
+- Verify the active database before running database tests.
+- Never run destructive tests against the development database.
+- Reset relevant collections between tests.
 
-Provides persistent instructions to coding agents working on this repository.
+### Required test categories
 
-It should communicate:
+For each applicable feature, test:
 
-- Project purpose and goals.
-- Current architecture and conventions.
-- Business rules and technical constraints.
-- Development workflow.
-- Testing requirements.
-- Phase checklist and current milestone.
-- Documentation responsibilities.
+1. Successful operation.
+2. Invalid input.
+3. Missing resource.
+4. Malformed resource ID.
+5. Business-rule violations.
+6. State conflicts.
+7. Database consistency.
+8. Rollback after failure.
+9. Concurrent operations where stock or shared state is involved.
 
-Before making changes, inspect the existing `AGENTS.md`, `README.md`, and `ARCHITECTURE.md`. Preserve useful existing instructions rather than replacing them unnecessarily.
+Rejected operations must leave database state unchanged.
 
-When a milestone is completed, update the relevant documentation to reflect verified implementation status.
+A successful HTTP response alone does not prove correctness. Verify the actual persisted data and its relationships.
 
-## 5. Phase 3 — Product Management
+### Completion verification
 
-**Completed.**
+Before marking a milestone complete:
 
-- Product schema and CRUD endpoints.
+- Run relevant tests.
+- Run the complete backend test suite.
+- Run ESLint.
+- Inspect the final code changes.
+- Verify database behavior where applicable.
+- Confirm there are no unresolved test failures or unfinished tasks.
+- Document the verified result.
+
+Never claim that a feature is complete based on code inspection alone when behavioral verification is required.
+
+---
+
+## 6. Development Workflow
+
+Follow:
+
+**Understand → Define → Design → Build → Test → Understand → Refactor → Trace → Document → Commit**
+
+For every major feature:
+
+1. Establish the business problem.
+2. Define the business rules and expected behavior.
+3. Identify success cases, failure cases, and edge cases.
+4. Identify affected routes, controllers, services, models, and middleware.
+5. Write pseudocode before unfamiliar implementation work.
+6. Implement one focused behavior at a time.
+7. Test observable behavior.
+8. Inspect database changes.
+9. Explain and trace the request lifecycle.
+10. Refactor only after the behavior is verified.
+11. Update relevant documentation.
+12. Commit completed work.
+
+Start with a simple working implementation. Refactor into modules when responsibilities become clear.
+
+### AI collaboration rules
+
+AI coding agents must:
+
+- Inspect relevant existing code before proposing changes.
+- Understand the business requirement before writing code.
+- Preserve locked business decisions.
+- Explain unfamiliar APIs and technical concepts.
+- Prefer guided implementation over unsolicited full replacements.
+- Distinguish defects from optional improvements.
+- Identify assumptions, risks, and trade-offs.
+- Avoid unnecessary rewrites.
+- Never claim tests passed without running them.
+- Never mark work complete without verification.
+
+The project owner remains responsible for reviewing code, running tests, verifying database behavior, and approving changes.
+
+---
+
+## 7. Documentation Responsibilities
+
+Maintain clear boundaries between project documents.
+
+| Document                     | Responsibility                                                         |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `README.md`                  | Project overview, setup, actual implementation status, and progress    |
+| `ARCHITECTURE.md`            | Architecture, request lifecycles, technical decisions, and trade-offs  |
+| `AGENTS.md`                  | Persistent instructions, business rules, coding standards, and roadmap |
+| `docs/PRD.md`                | Detailed business requirements and product scope                       |
+| `docs/WORKFLOWS.md`          | Owner, cashier, and inventory workflows                                |
+| `docs/API.md`                | Endpoint contracts and response behavior                               |
+| `docs/TESTING.md`            | Testing strategy and verification procedures                           |
+| `docs/decisions/`            | Significant architecture and business decision records                 |
+| `docs/KNOWN-ISSUES.md`       | Known limitations and technical debt                                   |
+| `docs/AI-ENGINEERING-LOG.md` | Significant AI contributions and how they were verified                |
+
+Only maintain or create additional documents when they provide real value.
+
+### Documentation rules
+
+- README describes what is actually implemented.
+- ARCHITECTURE describes the current architecture and clearly labels planned designs.
+- AGENTS contains persistent instructions, not a duplicate project diary.
+- Update documentation after a milestone has been verified.
+- Never describe planned functionality as completed.
+- Keep roadmap statuses consistent across documents.
+
+Before making changes, inspect `AGENTS.md`, `README.md`, `ARCHITECTURE.md`, and relevant source files.
+
+---
+
+## 8. Development Roadmap and Current Status
+
+### Phase 0 — Product Discovery and Case Study
+
+**Complete**
+
+- Business problem and initial hypothesis.
+- Target customers and system users.
+- Owner, cashier, and inventory workflows.
+- Product vision and value proposition.
+- MVP features and boundaries.
+- Development roadmap.
+
+### Phase 1 — Backend Foundation
+
+**Complete**
+
+- Node.js and Express foundation.
+- MongoDB Atlas connection.
+- Environment configuration.
+- ESLint.
+- Application and server separation.
+
+### Phase 2 — Product Schema Engineering
+
+**Complete**
+
+- Product model.
+- Field definitions and validation.
+- Defaults and timestamps.
+- Schema behavior and database tests.
+
+### Phase 3 — Product API Engineering
+
+**Complete**
+
+- Product CRUD endpoints.
+- Product archiving.
 - Centralized error handling.
-- Archive-only deletion.
-- Separate MongoDB test database.
-- `app.js` and `server.js` separation.
-- 22 passing integration tests.
+- Request validation and HTTP status behavior.
+- Integration tests.
+- Modular architecture and regression verification.
 
-Product endpoints:
+### Phase 4 — Inventory Management
 
-- `GET /api/products`
-- `GET /api/products/:id`
-- `POST /api/products`
-- `PUT /api/products/:id`
-- `DELETE /api/products/:id`
+**Current phase**
 
-Product stock is intentionally kept separate from product information updates.
+**Objective:** Every stock change must be recorded, explainable, and safe under simultaneous requests.
 
-## 6. Phase 4 — Inventory Management
+| Milestone | Description                                 | Status   |
+| --------- | ------------------------------------------- | -------- |
+| 4.0       | Transaction verification                    | Complete |
+| 4.1       | InventoryMovement model                     | Complete |
+| 4.2       | Transactional restock operation             | Complete |
+| 4.3       | Transactional damage operation              | Complete |
+| 4.5       | Inventory movement history API              | Next     |
+| 4.6       | Low-stock monitoring                        | Planned  |
+| 4.4       | Physical stock adjustment                   | Planned  |
+| 4.7       | Inventory consistency and regression audit  | Planned  |
+| 4.8       | Optional opening movement and documentation | Planned  |
 
-**Current phase.**
+Follow this established implementation order:
 
-Goal: Every stock change must be recorded, explainable, and safe under simultaneous requests.
+**4.0 → 4.1 → 4.2 → 4.3 → 4.5 → 4.6 → 4.4 → 4.7 → 4.8**
 
-### Locked business decisions
+Do not reorder milestones without discussing the reason and its impact.
 
-- Archived products: block restock and damage, allow adjustment.
-- Opening stock: document opening balance; automatic opening movement is optional.
-- Low-stock default: 10.
-- Restock and damage use `quantity`.
-- Physical adjustment uses `countedStock`.
-- Stored movements do not contain `countedStock`.
-- Movement arithmetic: `stockAfter = stockBefore + quantity`.
-- Quantity must be nonzero.
-- Restock quantity is positive.
-- Damage quantity is negative.
-- Adjustment quantity can be positive or negative.
-- Zero-difference adjustment returns HTTP 200 without changing anything.
-- Movement history is newest first.
-- Errors: 400 bad input, 404 missing product, 409 state conflict.
+**4.5 — Movement history**
 
-### Current build order
-
-4.0 → 4.1 → 4.2 → 4.3 → 4.5 → 4.6 → 4.4 → 4.7 → 4.8.
-
-### 4.0 — Transaction verification — Complete
-
-`backend/tests/inventory.test.js` contains two verified transaction tests:
-
-1. `an aborted transaction rolls back its writes`
-2. `a committed transaction keeps its writes`
-
-The rollback test confirms the transaction sees its own uncommitted stock update, simulates and asserts a movement failure, aborts, and verifies the original stock remains unchanged outside the session. Unexpected errors are rethrown, and sessions are ended. The commit test commits the update, rethrows unexpected errors after aborting, closes the session, and verifies the persisted stock increase.
-
-This verifies MongoDB transaction behavior only; it is not a production stock movement operation.
-
-### 4.1 — InventoryMovement model — Complete
-
-`backend/models/InventoryMovement.js` and `backend/tests/inventoryMovement.test.js` implement and verify the movement schema:
-
-- Required product, type, quantity, stock-before, stock-after, and reason fields.
-- Movement types restricted to `restock`, `damage`, and `adjustment`.
-- Quantity is a nonzero integer; restock is positive, damage is negative, and adjustment can be positive or negative.
-- Stock values are non-negative integers.
-- `stockAfter = stockBefore + quantity`.
-- Reasons are trimmed and cannot be missing or whitespace-only.
-- Mongoose timestamps are enabled.
-- The model is registered as `InventoryMovement`.
-
-The full backend suite last passed with 46 tests, and ESLint passed. This milestone provides model integrity and transaction verification; no inventory operation is wired into the API yet.
-
-### 4.2 — Restock
-
-- Implement restock endpoint.
-- Validate quantity and reason.
-- Block archived products.
-- Update Product and create InventoryMovement in one transaction.
-- Return movement with HTTP 201.
-- Test rollback through the actual restock operation.
-- Refactor business logic into `inventoryService`.
-
-### 4.3 — Damage
-
-- Implement damage endpoint.
-- Reduce stock and record negative quantity.
-- Reject insufficient stock with 409.
-- Block damage to archived products.
-- Implement atomic stock check-and-subtract.
-- Test concurrent damage requests.
-
-### 4.5 — Movement history
-
-- GET `/api/inventory/movements`.
+- Implement `GET /api/inventory/movements`.
 - Return newest first.
-- Filter by `productId`.
+- Support filtering by `productId`.
 - Reject malformed IDs.
-- Return an empty array when no movements exist.
-- Keep movement records immutable through the API.
+- Return an empty array when no movements match.
+- Preserve movement immutability through the API.
 
-### 4.6 — Low-stock monitoring
+**4.6 — Low-stock monitoring**
 
-- Return active products at or below threshold.
+- Return active products at or below the threshold.
 - Default threshold to 10.
-- Support threshold query parameter.
+- Support a threshold query parameter.
 - Sort lowest stock first.
 - Exclude archived products.
 - Test invalid thresholds and threshold zero.
 
-### 4.4 — Physical adjustment
+**4.4 — Physical adjustment**
 
 - Accept `countedStock`.
-- Calculate signed quantity difference.
-- Set product stock to physical count.
+- Calculate the signed movement quantity.
+- Set stock to the physical count.
 - Allow adjustments on archived products.
-- Return 200 without creating a movement when difference is zero.
-- Test invalid inputs and consistency.
+- Return 200 without a movement for zero difference.
+- Verify database consistency and concurrency behavior.
 
-### 4.7 — Consistency and regression
+**4.7 — Consistency and regression**
 
-- Verify movement history forms a consistent stock chain.
-- Verify product stock matches latest movement.
-- Verify rejected requests do not change stock or movement count.
+- Verify movement arithmetic and stock history.
+- Verify product stock against movement records.
+- Verify rejected operations do not alter stock or movement count.
 - Run all Phase 3 and Phase 4 tests.
 - Run lint.
 
-### 4.8 — Optional opening movement and documentation
+**4.8 — Optional opening movement**
 
-- Add automatic opening movement when creating products with stock.
-- Add `opening` movement type.
-- Verify stock equals sum of movement quantities.
-- Update README.md, ARCHITECTURE.md, and AGENTS.md.
+- Evaluate automatic opening movements when products are created with stock.
+- Introduce an `opening` movement type only if approved.
+- Verify opening balances and movement arithmetic.
+- Update documentation.
 
-## 7. Technical constraints
+### Phase 5 — Sales and Checkout
 
-- Express 5 automatically forwards rejected async route-handler promises to error middleware.
-- Avoid unnecessary `try/catch` in Express controllers.
-- Use explicit error handling when a transaction must be aborted or an error transformed.
-- Transactions provide atomicity, but do not independently solve concurrency problems.
-- Use atomic conditional stock updates to prevent race conditions.
-- Keep services independent of HTTP request/response objects.
-- Controllers should handle HTTP concerns.
-- Models should enforce data integrity.
-- Do not introduce new libraries or infrastructure without a clear reason.
+**Not started**
 
-## 8. Immediate next task
+- Define Sale and sale-item models.
+- Preserve historical product details, prices, and costs.
+- Implement cart and checkout behavior.
+- Calculate authoritative totals and change.
+- Validate product availability and stock.
+- Save completed sales and deduct inventory atomically.
+- Test success, failure, insufficient stock, and concurrent checkout.
 
-Begin **Phase 4.2 — Restock**. First establish expected request behavior and validation, then implement the stock update and movement creation atomically in one transaction, with the business workflow in an inventory service. Block archived products from restock. Add tests for success, invalid input, missing products, archived products, rollback, and unchanged database state on rejection. Do not jump ahead to damage or later milestones.
+### Phase 6 — Authentication and Authorization
+
+**Not started**
+
+- Implement User model and secure password handling.
+- Implement login and authentication.
+- Define owner and cashier permissions.
+- Protect restricted endpoints.
+- Test unauthorized access and role-based behavior.
+
+**Security requirement:** Authentication and authorization must be implemented and verified before public deployment.
+
+### Phase 7 — Dashboard and Reporting
+
+**Not started**
+
+- Today's revenue.
+- Transaction count.
+- Best-selling products.
+- COGS.
+- Gross profit.
+- Basic sales trends.
+- Verify calculations against actual transaction records.
+
+### Phase 8 — Frontend and Integration
+
+**Not started**
+
+- React + Vite foundation.
+- API communication using Axios.
+- Owner interface.
+- Cashier POS and checkout interface.
+- Inventory and sales interfaces.
+- Loading, error, and empty states.
+- End-to-end workflow verification.
+
+### Phase 9 — Testing, Deployment, and MVP Readiness
+
+**Not started**
+
+- Backend and frontend regression testing.
+- Checkout and inventory consistency testing.
+- Authentication and authorization testing.
+- Production environment configuration.
+- Database and application deployment.
+- Security review.
+- Logging and error monitoring.
+- Final README, screenshots, demo, and known limitations.
+- Controlled MVP readiness review.
+
+---
+
+## 9. Definition of Done
+
+A milestone is complete only when all applicable conditions are satisfied:
+
+- [ ] Business requirements are understood.
+- [ ] Business rules and expected behavior are defined.
+- [ ] Implementation matches the agreed requirements.
+- [ ] Success cases are tested.
+- [ ] Failure and edge cases are tested.
+- [ ] Database changes and consistency are verified.
+- [ ] Errors are handled correctly.
+- [ ] Concurrency and rollback are tested where applicable.
+- [ ] Code is readable and lint-clean.
+- [ ] The project owner can explain the implementation.
+- [ ] Documentation reflects verified behavior.
+- [ ] Changes are reviewed and committed.
+
+---
+
+## 10. Immediate Continuation Instructions
+
+**Current verified checkpoint:**
+
+- Phase 3 is complete.
+- Phase 4.0 through 4.3 are complete.
+- Phase 4.3 includes transactional damage operations and concurrent stock protection.
+- The next planned milestone is Phase 4.5 — Inventory Movement History.
+
+Before starting the next task:
+
+1. Inspect the current `README.md` and `ARCHITECTURE.md`.
+2. Inspect the inventory routes, controller, service, model, and tests.
+3. Confirm the actual implementation matches the documented checkpoint.
+4. Establish the business requirements and API contract for Phase 4.5.
+5. Implement incrementally using the development workflow.
+
+Do not restart completed milestones or assume that planned functionality already exists.
+
+**Final engineering principle:**
+
+Build software that solves a real business problem. Preserve business rules, protect data integrity, verify behavior, and understand the system being built.
+
+Use AI to improve engineering speed and quality—not as a substitute for engineering judgment.
