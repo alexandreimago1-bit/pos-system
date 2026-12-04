@@ -108,7 +108,7 @@ const damageProduct = async (input) => {
 
 const getMovements = async (productId) => {
   const filter = productId ? { product: productId } : {};
-  const movements = (await InventoryMovement.find(filter)).sort({ createdAt: -1 });
+  const movements = await InventoryMovement.find(filter).sort({ createdAt: -1 });
   return movements;
 };
 
