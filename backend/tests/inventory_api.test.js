@@ -7,6 +7,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const connectDB = require('../config/db');
 const assert = require('node:assert');
 const helper = require('./test_helper');
+const { LOW_STOCK_DEFAULT } = require('../config/env');
 
 const api = supertest(app);
 
@@ -141,6 +142,124 @@ test('returns an empty array when no movements exist for a product', async () =>
   assert.strictEqual(response.status, 200);
   assert.ok(Array.isArray(response.body));
   assert.strictEqual(response.body.length, 0);
+});
+
+test('active products below the low-stock threshold are returned', async () => {
+  const product = await Product.create({
+    name: 'Low Stock Product',
+    barcode: 'LOW-STOCK-001',
+    priceInCentavos: 1000,
+    stock: 5,
+  });
+
+  const response = await api
+    .get('/api/inventory/low-stock')
+    .expect(200);
+
+  const returnedProduct = response.body.find((item) => item.id === product.id);
+
+  assert.ok(returnedProduct);
+  assert.strictEqual(returnedProduct.stock, 5);
+
+});
+
+test('active products exactly at the low-stock threshold are returned', async () => {
+  const product = await Product.create({
+    name: 'Exact Threshold Product',
+    barcode: 'LOW-STOCK-002',
+    priceInCentavos: 1000,
+    stock: LOW_STOCK_DEFAULT,
+  });
+
+  const response = await api
+    .get('/api/inventory/low-stock')
+    .expect(200);
+
+  const returnedProduct = response.body.find(
+    (item) => item.id === product.id,
+  );
+
+  assert.ok(returnedProduct);
+  assert.strictEqual(returnedProduct.stock, LOW_STOCK_DEFAULT);
+});
+
+test('active products above the low-stock threshold are excluded', async () => {
+  const product = await Product.create({
+    name: 'Above Threshold Product',
+    barcode: 'LOW-STOCK-003',
+    priceInCentavos: 1000,
+    stock: LOW_STOCK_DEFAULT + 5,
+  });
+
+  const response = await api
+    .get('/api/inventory/low-stock')
+    .expect(200);
+
+  const returnedProduct = response.body.find(
+    (item) => item.id === product.id,
+  );
+
+  assert.strictEqual(returnedProduct, undefined);
+});
+
+test('archived products below the low-stock threshold are excluded', async () => {
+  const product = await Product.create({
+    name: 'Archived Low Stock Product',
+    barcode: 'LOW-STOCK-004',
+    priceInCentavos: 1000,
+    stock: 5,
+    isActive: false,
+  });
+
+  const response = await api
+    .get('/api/inventory/low-stock')
+    .expect(200);
+
+  const returnedProduct = response.body.find(
+    (item) => item.id === product.id,
+  );
+
+  assert.strictEqual(returnedProduct, undefined);
+});
+
+test('multiple active low-stock products are returned', async () => {
+  const products = await Product.insertMany([
+    {
+      name: 'Low Stock Product A',
+      barcode: 'LOW-STOCK-005',
+      priceInCentavos: 1000,
+      stock: 3,
+    },
+    {
+      name: 'Low Stock Product B',
+      barcode: 'LOW-STOCK-006',
+      priceInCentavos: 1000,
+      stock: 8,
+    },
+  ]);
+
+  const response = await api
+    .get('/api/inventory/low-stock')
+    .expect(200);
+
+  const returnedIds = response.body.map((item) => item.id);
+
+  for (const product of products) {
+    assert.ok(returnedIds.includes(product.id));
+  }
+});
+
+test('empty array is returned when no products qualify as low stock', async () => {
+  await Product.updateMany(
+    {},
+    { $set: { stock: LOW_STOCK_DEFAULT + 1 } },
+  );
+
+  const response = await api
+    .get('/api/inventory/low-stock')
+    .expect(200);
+
+  assert.deepStrictEqual(response.body, []);
 });
 
 after(async () => {
