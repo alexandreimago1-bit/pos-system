@@ -112,4 +112,12 @@ const getMovements = async (productId) => {
   return movements;
 };
 
-module.exports = { restockProduct, damageProduct, getMovements };
+const getLowStockProducts = async (threshold) => {
+  const lowStockProducts = await Product.find({
+    stock: { $lte: threshold },
+    isActive: true,
+  });
+  return lowStockProducts;
+};
+
+module.exports = { restockProduct, damageProduct, getMovements, getLowStockProducts };

@@ -1,5 +1,6 @@
 const { default: mongoose } = require('mongoose');
 const inventoryService = require('../services/inventoryService');
+const { LOW_STOCK_DEFAULT } = require('../config/env');
 
 const restockController = async (req, res ) => {
 
@@ -46,4 +47,9 @@ const getMovementsController = async (req, res) => {
   return res.status(200).json(movements);
 };
 
-module.exports = { restockController, damageController, getMovementsController };
+const lowStockController = async (req, res) => {
+  const lowStockProducts = await inventoryService.getLowStockProducts(LOW_STOCK_DEFAULT);
+  return res.status(200).json(lowStockProducts);
+};
+
+module.exports = { restockController, damageController, getMovementsController, lowStockController };
