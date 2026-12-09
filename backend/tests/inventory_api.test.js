@@ -262,6 +262,42 @@ test('empty array is returned when no products qualify as low stock', async () =
   assert.deepStrictEqual(response.body, []);
 });
 
+test('low-stock endpoint does not modify inventory data', async () => {
+  const activeProduct = await Product.create({
+    name: 'Read Only Active Product',
+    barcode: 'LOW-STOCK-READ-001',
+    priceInCentavos: 1000,
+    stock: 5,
+    isActive: true,
+  });
+
+  const archivedProduct = await Product.create({
+    name: 'Read Only Archived Product',
+    barcode: 'LOW-STOCK-READ-002',
+    priceInCentavos: 1000,
+    stock: 4,
+    isActive: false,
+  });
+
+  const movementsBefore = await InventoryMovement.countDocuments({});
+
+  await api
+    .get('/api/inventory/low-stock')
+    .expect(200);
+
+  const activeProductAfter = await Product.findById(activeProduct.id);
+  const archivedProductAfter = await Product.findById(archivedProduct.id);
+  const movementsAfter = await InventoryMovement.countDocuments({});
+
+  assert.strictEqual(activeProductAfter.stock, 5);
+  assert.strictEqual(activeProductAfter.isActive, true);
+
+  assert.strictEqual(archivedProductAfter.stock, 4);
+  assert.strictEqual(archivedProductAfter.isActive, false);
+
+  assert.strictEqual(movementsAfter, movementsBefore);
+});
+
 after(async () => {
   await mongoose.connection.close();
 });
