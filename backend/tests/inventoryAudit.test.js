@@ -69,6 +69,21 @@ describe('ledger consistency', () => {
     await assertLedger(10, 3);
   });
 
+  test('stock matches history when an adjustment is in the middle', async () => {
+    assert.strictEqual((await send('restock', 5)).status, 201);
+
+    const adjustment = await api
+      .post(`/api/inventory/${product.id}/adjustment`)
+      .send({ countedStock: 4, reason: 'audit' });
+    assert.strictEqual(adjustment.status, 201);
+    assert.strictEqual(adjustment.body.quantity, -11);
+
+    assert.strictEqual((await send('damage', 1)).status, 201);
+
+    assert.strictEqual(await stockNow(), 3);
+    await assertLedger(10, 3);
+  });
+
   test('damaging all remaining stock reaches exactly zero', async () => {
     assert.strictEqual((await send('damage', 10)).status, 201);
     assert.strictEqual(await stockNow(), 0);
