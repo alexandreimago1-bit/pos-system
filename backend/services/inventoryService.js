@@ -120,4 +120,50 @@ const getLowStockProducts = async (threshold) => {
   return lowStockProducts;
 };
 
-module.exports = { restockProduct, damageProduct, getMovements, getLowStockProducts };
+const adjustProductStock = async ({ productId, countedStock, reason }) => {
+  const product = await Product.findById(productId);
+  if (!product) {
+    const error = new Error('Product not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const stockBefore = product.stock;
+  const quantity = countedStock - stockBefore;
+
+  if (quantity === 0) {
+    return null;
+  }
+
+  const session = await mongoose.startSession();
+  let savedMovement;
+  try {
+    await session.withTransaction(async () => {
+      const updateResult = await Product.updateOne(
+        { _id: productId, stock: stockBefore },
+        { $set: { stock: countedStock } },
+        { session, runValidators: true },
+      );
+
+      if (updateResult.modifiedCount !== 1) {
+        const error = new Error('Product stock changed during adjustment');
+        error.statusCode = 409;
+        throw error;
+      }
+
+      savedMovement = await new InventoryMovement({
+        product: productId,
+        type: 'adjustment',
+        quantity: quantity,
+        stockBefore: stockBefore,
+        stockAfter: countedStock,
+        reason,
+      }).save({ session });
+    });
+    return savedMovement;
+  } finally {
+    await session.endSession();
+  }
+};
+
+module.exports = { restockProduct, damageProduct, getMovements, getLowStockProducts, adjustProductStock };

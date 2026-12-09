@@ -44,11 +44,13 @@ It does not handle HTTP requests, send responses, or decide how API errors are p
 
 `stockAfter = stockBefore + quantity`
 
-Reasons are trimmed and required. Mongoose timestamps are enabled. Model validation and transaction behavior are covered by tests, but the model is not yet used by a production inventory operation or API route.
+Reasons are trimmed and required. Mongoose timestamps are enabled. Restock, damage, and physical adjustment operations use transactions to keep stock changes and movement records consistent. Movement history and low-stock lookup are also exposed through the inventory API.
 
 ### Routes
 
 `routes/productRoutes.js` defines the product API endpoints and connects each route to its corresponding controller function.
+
+`routes/inventoryRoutes.js` defines inventory endpoints for restock, damage, physical adjustment, movement history, and low-stock lookup.
 
 It does not contain database operations, request-processing logic, or business rules.
 
@@ -236,7 +238,9 @@ The integration suite currently contains 22 passing tests covering:
 
 `backend/tests/inventory.test.js` verifies transaction commit and rollback behavior for product stock updates, including visibility of an uncommitted update inside its session. `backend/tests/inventoryMovement.test.js` verifies movement field requirements, type and quantity rules (including rejection of decimal quantities and positive damage), stock arithmetic, stock value constraints, reason trimming, and model registration.
 
-**Last full result:** 46 tests passed, 0 failed. ESLint passed. These tests verify the Phase 4.0 transaction foundation and Phase 4.1 model; they do not represent a production inventory API.
+Inventory integration tests cover restock, damage, physical adjustment, movement history, and low-stock lookup, including transaction rollback and concurrent stock operations.
+
+**Last full result:** 88 tests passed, 0 failed. ESLint passed.
 
 ## 5. Decisions and Trade-offs
 
@@ -279,12 +283,12 @@ The following capabilities are part of the planned MVP but have not yet been imp
 | Feature                  | Status          |
 | ------------------------ | --------------- |
 | Product management API   | Implemented     |
-| Inventory movement model and transaction verification | Implemented foundation; inventory operations not implemented |
+| Inventory management API | Partially implemented: restock, damage, adjustment, movement history, and default-threshold low-stock lookup |
 | Sales and checkout       | Not implemented |
 | User authentication      | Not implemented |
 | Role-based authorization | Not implemented |
 | Dashboard and reporting  | Not implemented |
 
-These are intentional development gaps, not existing backend capabilities. The next planned milestone is Phase 4.2 (restock): an atomic stock update and movement creation in one transaction, exposed through an inventory API.
+These are intentional development gaps, not existing backend capabilities. Remaining Phase 4 work includes completing low-stock threshold filtering and ordering, then auditing inventory consistency and regression behavior.
 
-The current backend implements product management and the foundational inventory movement model and transaction checks. Future features should follow the existing architectural separation and preserve the documented data and business rules.
+The current backend implements product management and several inventory operations backed by immutable movement history. Future features should follow the existing architectural separation and preserve the documented data and business rules.

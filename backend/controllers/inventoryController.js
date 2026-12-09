@@ -52,4 +52,31 @@ const lowStockController = async (req, res) => {
   return res.status(200).json(lowStockProducts);
 };
 
-module.exports = { restockController, damageController, getMovementsController, lowStockController };
+const adjustmentController = async (req, res) => {
+  const { countedStock, reason } = req.body ?? {};
+  const productId = req.params.productId;
+
+  if (productId && !mongoose.isValidObjectId(productId)) {
+    return res.status(400).json({ error: 'Invalid productId' });
+  }
+  if (!Number.isInteger(countedStock) || countedStock < 0) {
+    return res.status(400).json({ error: 'countedStock must be a non-negative integer' });
+  }
+  if (typeof reason !== 'string' || reason.trim() === '') {
+    return res.status(400).json({ error: 'reason is required' });
+  }
+
+  const movement = await inventoryService.adjustProductStock({
+    productId,
+    countedStock,
+    reason: reason.trim(),
+  });
+
+  if (!movement) {
+    return res.status(200).json({ message: 'Stock already matches countedStock' });
+  }
+
+  return res.status(201).json(movement);
+};
+
+module.exports = { restockController, damageController, getMovementsController, lowStockController, adjustmentController };
