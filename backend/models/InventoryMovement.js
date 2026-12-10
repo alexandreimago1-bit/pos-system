@@ -9,7 +9,7 @@ const InventorySchema = new mongoose.Schema(
     }, 
     type: {
       type: String,
-      enum: ['restock','damage','adjustment'],
+      enum: ['restock','damage','adjustment', 'opening'],
       required: true,
     },
     quantity: {

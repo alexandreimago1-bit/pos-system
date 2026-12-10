@@ -1,4 +1,5 @@
 const Product = require('../models/Product');
+const productService = require('../services/productService');
 
 const getAllController = async (req,res) => {
   const products = await Product.find({});
@@ -51,15 +52,8 @@ const postController = async (req,res) => {
   if (!body) {
     return res.status(400).end();
   }
-  const product = new Product({
-    name: body.name,
-    barcode: body.barcode, 
-    priceInCentavos: body.priceInCentavos,
-    stock: body.stock,
-  });
-
-  const savedProduct = await product.save();
-  res.status(201).json(savedProduct);
+  const savedProduct = await productService.createProduct(body);
+  return res.status(201).json(savedProduct);
 };
 
 module.exports = { getAllController, getByIdController, putController,deleteController, postController };
