@@ -213,39 +213,32 @@ describe('POST /api/inventory/:productId/adjustment', () => {
     assert.strictEqual(movements.length, 0);
   });
 
-  test('rejects a concurrent adjustment based on stale stock', async () => {
+  test('rejects an adjustment when stock changes during the request', async (t) => {
     const product = await Product.findOne({ barcode: 'TEST-BARCODE-1' });
+    const changedStock = 12;
+    const realUpdateOne = Product.updateOne;
 
-    const responses = await Promise.all([
-      api.post(`/api/inventory/${product.id}/adjustment`).send({
-        countedStock: 8,
-        reason: 'Physical count request 1',
-      }),
-      api.post(`/api/inventory/${product.id}/adjustment`).send({
-        countedStock: 15,
-        reason: 'Physical count request 2',
-      }),
-    ]);
-
-    const updatedProduct = await Product.findById(product.id);
-    const movements = await InventoryMovement.find({
-      product: product.id,
-      type: 'adjustment',
+    t.mock.method(Product, 'updateOne', async function (...args) {
+      await Product.collection.updateOne(
+        { _id: product._id },
+        { $set: { stock: changedStock } },
+      );
+      return realUpdateOne.apply(Product, args);
     });
 
-    const statuses = responses.map((response) => response.status).sort();
+    const response = await api
+      .post(`/api/inventory/${product.id}/adjustment`)
+      .send({
+        countedStock: 8,
+        reason: 'Physical count',
+      });
 
-    assert.deepStrictEqual(statuses, [201, 409]);
-    assert.ok([8, 15].includes(updatedProduct.stock));
-    assert.strictEqual(movements.length, 1);
-    assert.strictEqual(
-      movements[0].stockAfter,
-      updatedProduct.stock,
-    );
-    assert.strictEqual(
-      movements[0].stockBefore + movements[0].quantity,
-      movements[0].stockAfter,
-    );
+    const updatedProduct = await Product.findById(product.id);
+    const movements = await InventoryMovement.find({ product: product.id });
+
+    assert.strictEqual(response.status, 409);
+    assert.strictEqual(updatedProduct.stock, changedStock);
+    assert.strictEqual(movements.length, 0);
   });
 });
 

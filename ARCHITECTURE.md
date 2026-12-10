@@ -44,7 +44,9 @@ It does not handle HTTP requests, send responses, or decide how API errors are p
 
 `stockAfter = stockBefore + quantity`
 
-Reasons are trimmed and required. Mongoose timestamps are enabled. Restock, damage, and physical adjustment operations use transactions to keep stock changes and movement records consistent. Movement history and low-stock lookup are also exposed through the inventory API.
+Reasons are trimmed and required. Mongoose timestamps are enabled. Restock, damage, and physical adjustment operations use transactions to keep stock changes and movement records consistent.
+
+The adjustment service first reads the product to calculate the signed difference. It then updates the stock conditionally using the recorded stock value inside a transaction and creates the signed adjustment movement. If the stock changes before the conditional update, the adjustment is rejected with HTTP 409. Movement history and low-stock lookup are also exposed through the inventory API.
 
 ### Routes
 
@@ -240,7 +242,11 @@ The integration suite currently contains 22 passing tests covering:
 
 Inventory integration tests cover restock, damage, physical adjustment, movement history, and low-stock lookup, including transaction rollback and concurrent stock operations.
 
-**Last full result:** 88 tests passed, 0 failed. ESLint passed.
+`backend/tests/inventoryAdjustment.test.js` covers increases, decreases, zero stock, unchanged counts, archived products, invalid input, missing and malformed IDs, movement-save rollback, and stale concurrent adjustments.
+
+`backend/tests/inventoryAudit.test.js` audits movement chains across mixed operations, verifies that current stock matches ledger history, confirms rejected operations leave stock and movements unchanged, and exercises rollback and concurrency.
+
+**Verification status:** ESLint passes. The full test suite and targeted inventory suites must be rerun against a clean `pos_test` database before documenting a passing test count.
 
 ## 5. Decisions and Trade-offs
 
@@ -283,12 +289,12 @@ The following capabilities are part of the planned MVP but have not yet been imp
 | Feature                  | Status          |
 | ------------------------ | --------------- |
 | Product management API   | Implemented     |
-| Inventory management API | Partially implemented: restock, damage, adjustment, movement history, and default-threshold low-stock lookup |
+| Inventory management API | Implemented: restock, damage, adjustment, movement history, and default-threshold low-stock lookup |
 | Sales and checkout       | Not implemented |
 | User authentication      | Not implemented |
 | Role-based authorization | Not implemented |
 | Dashboard and reporting  | Not implemented |
 
-These are intentional development gaps, not existing backend capabilities. Remaining Phase 4 work includes completing low-stock threshold filtering and ordering, then auditing inventory consistency and regression behavior.
+These are intentional development gaps, not existing backend capabilities. Remaining Phase 4 work includes adding low-stock threshold filtering and lowest-stock-first ordering, then completing a clean inventory consistency and regression verification.
 
 The current backend implements product management and several inventory operations backed by immutable movement history. Future features should follow the existing architectural separation and preserve the documented data and business rules.

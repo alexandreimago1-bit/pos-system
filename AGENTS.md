@@ -455,10 +455,10 @@ Before making changes, inspect `AGENTS.md`, `README.md`, `ARCHITECTURE.md`, and 
 | 4.1       | InventoryMovement model                     | Complete |
 | 4.2       | Transactional restock operation             | Complete |
 | 4.3       | Transactional damage operation              | Complete |
-| 4.5       | Inventory movement history API              | Next     |
-| 4.6       | Low-stock monitoring                        | Planned  |
-| 4.4       | Physical stock adjustment                   | Planned  |
-| 4.7       | Inventory consistency and regression audit  | Planned  |
+| 4.5       | Inventory movement history API              | Complete |
+| 4.6       | Low-stock monitoring                        | Partial  |
+| 4.4       | Physical stock adjustment                   | Complete |
+| 4.7       | Inventory consistency and regression audit  | In progress |
 | 4.8       | Optional opening movement and documentation | Planned  |
 
 Follow this established implementation order:
@@ -484,6 +484,8 @@ Do not reorder milestones without discussing the reason and its impact.
 - Sort lowest stock first.
 - Exclude archived products.
 - Test invalid thresholds and threshold zero.
+- Implementation currently supports the default threshold only.
+- Threshold query filtering and lowest-stock-first ordering remain outstanding.
 
 **4.4 — Physical adjustment**
 
@@ -501,6 +503,8 @@ Do not reorder milestones without discussing the reason and its impact.
 - Verify rejected operations do not alter stock or movement count.
 - Run all Phase 3 and Phase 4 tests.
 - Run lint.
+- An inventory audit test file now covers ledger chaining, rejected operations, rollback, and concurrent operations.
+- Completion requires a clean test database and a passing full-suite rerun.
 
 **4.8 — Optional opening movement**
 
@@ -597,16 +601,20 @@ A milestone is complete only when all applicable conditions are satisfied:
 **Current verified checkpoint:**
 
 - Phase 3 is complete.
-- Phase 4.0 through 4.3 are complete.
+- Phase 4.0 through 4.5 are complete.
 - Phase 4.3 includes transactional damage operations and concurrent stock protection.
-- The next planned milestone is Phase 4.5 — Inventory Movement History.
+- Phase 4.4 includes transactional physical adjustments and stale-update concurrency protection.
+- Movement history is implemented in `GET /api/inventory/movements`.
+- Phase 4.6 is partially implemented; only the default low-stock threshold is currently supported.
+- Phase 4.7 has an implemented consistency audit test file and remains in progress until clean full-suite verification passes.
+- The next implementation milestone is completing Phase 4.6.
 
 Before starting the next task:
 
 1. Inspect the current `README.md` and `ARCHITECTURE.md`.
 2. Inspect the inventory routes, controller, service, model, and tests.
 3. Confirm the actual implementation matches the documented checkpoint.
-4. Establish the business requirements and API contract for Phase 4.5.
+4. Complete the remaining Phase 4.6 threshold and ordering behavior.
 5. Implement incrementally using the development workflow.
 
 Do not restart completed milestones or assume that planned functionality already exists.

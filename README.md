@@ -15,8 +15,10 @@ The repository currently contains a Node.js/Express backend using MongoDB and Mo
 | Product API behavior | Done | Shared not-found and error middleware handle unknown routes and common Mongoose errors. Product tests are present. |
 | Inventory transaction verification (Phase 4.0) | Done | Tests verify transactional visibility, rollback, and commit using product stock updates. These are transaction checks, not a production inventory workflow. |
 | Inventory movement model (Phase 4.1) | Done | `InventoryMovement` validates required fields, movement types, quantity signs and integer rules, non-negative integer stock values, stock arithmetic, and trimmed reasons. Timestamps are enabled. |
-| Inventory operations (Phase 4.2–4.5) | In progress | Restock, damage, movement history, low-stock lookup, and physical adjustment APIs are implemented with inventory services. |
+| Inventory operations (Phase 4.2–4.5) | Done | Restock, damage, movement history, and low-stock lookup APIs are implemented with inventory services. |
 | Low-stock monitoring (Phase 4.6) | Partial | The endpoint uses `LOW_STOCK_DEFAULT` (default 10) and excludes archived products. A query threshold and lowest-stock-first ordering are not implemented yet. |
+| Physical stock adjustment (Phase 4.4) | Done | The adjustment endpoint accepts `countedStock` and `reason`, creates a signed adjustment movement, permits archived-product reconciliation, and rejects stale concurrent updates. |
+| Inventory consistency audit (Phase 4.7) | In progress | `inventoryAudit.test.js` covers mixed-operation ledger chaining, rejected operations, rollback, and concurrent restocks and damages. A clean full-suite verification remains pending. |
 | Sales and checkout | Not started | No sales model, route, or checkout flow is present. |
 | Authentication and roles | Not started | No authentication or authorization implementation is present. |
 | Dashboard and reporting | Not started | No reporting implementation is present. |
@@ -39,8 +41,8 @@ The repository currently contains a Node.js/Express backend using MongoDB and Mo
 
 ## Next implementation milestone
 
-**Finish Phase 4.6 — Low-stock monitoring.** Add a validated threshold query parameter, including threshold zero, and sort results lowest-stock first. Then complete the Phase 4.7 inventory consistency and regression audit.
+**Finish Phase 4.6 — Low-stock monitoring.** Add a validated threshold query parameter, including threshold zero, and sort results lowest-stock first. Re-run the inventory consistency audit and the complete test suite against a clean `pos_test` database.
 
 ## Verification notes
 
-Run `npm test` from `backend/`; it selects the configured test database, verifies the database name is `pos_test`, and runs test files serially. The latest full run passed **88 tests with 0 failures**. `npm run lint` also passed.
+Run `npm test` from `backend/`; it selects the configured test database, verifies the database name is `pos_test`, and runs test files serially. `npm run lint` passes. A clean `pos_test` database and a completed full-suite rerun are required before documenting a passing test count.
