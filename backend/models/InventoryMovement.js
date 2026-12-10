@@ -23,6 +23,7 @@ const InventorySchema = new mongoose.Schema(
 
           if (this.type === 'restock') return value > 0;
           if (this.type === 'damage') return value < 0;
+          if (this.type === 'opening') return value > 0;
 
           return true;
         },
@@ -34,7 +35,15 @@ const InventorySchema = new mongoose.Schema(
       required: true,
       min: 0,
       validate: {
-        validator: Number.isInteger,
+        validator: function (value) {
+          if (!Number.isInteger(value) || value < 0) {
+            return false;
+          }
+          if (this.type === 'opening' && value !== 0) {
+            return false;
+          }
+          return true;
+        },
         message: 'Value must be a whole number',
       },
     },
